@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>图纸清洗工作台 · PDF → CAD</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232563eb'/%3E%3Cpath d='M9 22V10h6a6 6 0 0 1 0 12z' fill='none' stroke='white' stroke-width='2.4'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css?v=e35c6953a8">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="logo">
+      <span class="logo-mark">DC</span>
+      <span class="logo-text">图纸清洗工作台</span>
+      <span class="logo-sub">客户 PDF → 清洗后 CAD/PDF</span>
+    </div>
+    <nav class="steps" id="stepsNav">
+      <div class="step active" data-step="1"><span class="step-num">1</span>上传图纸</div>
+      <div class="step" data-step="2"><span class="step-num">2</span>选页与参数</div>
+      <div class="step" data-step="3"><span class="step-num">3</span>清洗结果</div>
+    </nav>
+  </div>
+</header>
+
+<main class="container">
+
+  <!-- ============ 第 1 步: 上传 ============ -->
+  <section id="panel1" class="panel">
+    <div class="hero">
+      <h1>把客户的 PDF 图纸,<br>洗成能直接用的 CAD</h1>
+      <p class="hero-desc">自动执行清洗规则:整页取舍 · 文字/符号零保留 · 碎线过滤 · 重线合并 · 正交校正 · 毫米单位 1:1,并输出清洗报告。</p>
+      <div class="rule-chips">
+        <span class="chip chip-blue">页面取舍</span>
+        <span class="chip chip-green">文字零保留</span>
+        <span class="chip chip-teal">OVERKILL 去重</span>
+        <span class="chip chip-orange">碎线过滤</span>
+        <span class="chip chip-purple">正交校正</span>
+        <span class="chip chip-gray">单位毫米化</span>
+      </div>
+    </div>
+    <div id="dropzone" class="dropzone">
+      <div class="dz-icon">
+        <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><polyline points="9 15 12 12 15 15"/></svg>
+      </div>
+      <div class="dz-title">拖入客户的 PDF 图纸,或点击选择文件</div>
+      <div class="dz-sub">支持矢量 PDF(CAD 导出的报建图/施工图效果最佳)</div>
+      <input type="file" id="fileInput" accept="application/pdf" hidden>
+    </div>
+    <div id="uploadStatus" class="upload-status hidden">
+      <div class="spinner"></div><span id="uploadStatusText">正在上传并分析图纸…</span>
+    </div>
+  </section>
+
+  <!-- ============ 第 2 步: 选页与参数 ============ -->
+  <section id="panel2" class="panel hidden">
+    <div class="panel-head">
+      <div>
+        <h2 id="fileTitle">—</h2>
+        <p class="muted" id="fileSubtitle">已自动识别页面类型与比例,默认勾选平面图。确认后开始清洗。</p>
+      </div>
+      <div class="head-actions">
+        <button class="btn btn-ghost" id="btnReupload">重新上传</button>
+        <button class="btn btn-primary btn-lg" id="btnClean">开始清洗 →</button>
+      </div>
+    </div>
+
+    <div class="options-bar">
+      <div class="opt">
+        <label>输出模式</label>
+        <div class="mode-radio">
+          <label><input type="radio" name="outMode" value="redraw" checked><span>结构重绘 · 只出墙体/门窗/尺寸</span></label>
+          <label><input type="radio" name="outMode" value="repair"><span>几何修复 · 保留全部图线</span></label>
+        </div>
+      </div>
+      <div class="opt">
+        <label>输出样式</label>
+        <select id="optFillStyle" class="opt-select">
+          <option value="hollow|color" selected>空心墙 · 绿窗橙门(样板002)</option>
+          <option value="solid|color">实心墙 · 绿窗橙门(样板001)</option>
+          <option value="solid|mono">实心墙 · 纯黑白(样板223)</option>
+        </select>
+      </div>
+      <div class="opt">
+        <label>墙厚规整</label>
+        <select id="optThick" class="opt-select">
+          <option value="auto" selected>自动·贴近原图(砖墙230/半砖115等)</option>
+          <option value="force">统一·内墙100/外墙150</option>
+        </select>
+      </div>
+      <div class="opt">
+        <label>碎线过滤阈值 <b id="debrisVal">20</b> mm</label>
+        <input type="range" id="debrisRange" min="5" max="60" step="5" value="20">
+      </div>
+      <label class="opt opt-check"><input type="checkbox" id="optBorder" checked><span>剔除图框/图签边线</span></label>
+      <label class="opt opt-check"><input type="checkbox" id="optFill" checked><span>保留大块实心填充轮廓(墙体涂实)</span></label>
+      <label class="opt opt-check" title="默认关闭: 曲线容易把洁具/云线等脏数据带进图面; 门洞以橙色色块标注">
+        <input type="checkbox" id="optArcs"><span>保留门开启弧线(不推荐)</span></label>
+      <label class="opt opt-check" title="勾选后, 不围合出房间的附属墙体(窗井/露台矮墙/花台等)会被自动剔除; 墙网识别不完整时可能误删, 请对照预览决定">
+        <input type="checkbox" id="optPrune"><span>剔除附属物:窗井/露台矮墙(可选)</span></label>
+    </div>
+
+    <div id="pageGrid" class="page-grid"></div>
+  </section>
+
+  <!-- ============ 第 3 步: 结果 ============ -->
+  <section id="panel3" class="panel hidden">
+    <div class="panel-head">
+      <div>
+        <h2>清洗完成</h2>
+        <p class="muted" id="resultSummary">—</p>
+      </div>
+      <div class="head-actions">
+        <button class="btn btn-ghost" id="btnBack">← 调整参数重洗</button>
+        <a class="btn btn-green btn-lg" id="btnZip" href="#" download>下载全部 (ZIP)</a>
+      </div>
+    </div>
+
+    <div class="dl-bar" id="dlBar"></div>
+
+    <div id="resultList"></div>
+
+    <div class="manual-card" id="manualCard">
+      <div class="manual-title">仍需人工在 CAD 中完成的步骤</div>
+      <ul id="manualList"></ul>
+    </div>
+  </section>
+</main>
+
+<!-- 图片灯箱预览 -->
+<div id="lightbox" class="lightbox hidden">
+  <button class="lb-close" id="lbClose">×</button>
+  <div class="lb-hint">滚动查看细节 · 点击空白处关闭</div>
+  <div class="lb-body" id="lbBody"><img id="lbImg" alt="预览"></div>
+</div>
+
+<!-- 裁剪弹窗 -->
+<div id="cropModal" class="modal hidden">
+  <div class="modal-box">
+    <div class="modal-head">
+      <b>框选要保留的平面图区域</b>
+      <span class="muted">拖拽画框,框外内容(图签、说明、大样)将被删除</span>
+      <button class="modal-close" id="cropClose">×</button>
+    </div>
+    <div class="crop-wrap"><canvas id="cropCanvas"></canvas></div>
+    <div class="modal-foot">
+      <button class="btn btn-ghost" id="cropClear">清除裁剪</button>
+      <button class="btn btn-primary" id="cropSave">保存</button>
+    </div>
+  </div>
+</div>
+
+<footer class="footer">图纸清洗工作台 · 清洗规则 v2 · 输出 DXF(毫米 1:1) 可直接在 AutoCAD 打开另存 DWG · <span id="footNote"></span></footer>
+<script src="config.js?v=e35c6953a8"></script>
+<script src="api.js?v=e35c6953a8"></script>
+<script src="app.js?v=e35c6953a8"></script>
+</body>
+</html>
